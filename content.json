@@ -1,0 +1,96 @@
+{
+  "title": "Strömbärande slinga i ett magnetfält",
+  "intro": "Rotera den rektangulära slingan och undersök hur magnetfältet påverkar krafterna på de fyra sidorna. Jämför sedan det totala vridmomentet från två olika beräkningar.",
+  "sections": {
+    "orientation": "Slingans orientering",
+    "results": "Krafter och vridmoment",
+    "comparison": "Jämför metoderna",
+    "investigations": "Undersök själv"
+  },
+  "controls": {
+    "width": "Långsida L (m)",
+    "height": "Kortsida d (m)",
+    "current": "Strömstyrka (A)",
+    "field": "Magnetfält B (T)",
+    "rotationAxis": "Rotationsaxel genom slingans centrum",
+    "rotationAngle": "Rotationsvinkel (°)",
+    "axisComponents": [
+      "x",
+      "y",
+      "z"
+    ],
+    "reset": "Återställ",
+    "cameraMode": "Ändra betraktningsvinkel"
+  },
+  "labels": {
+    "sides": [
+      "Sida 1",
+      "Sida 2",
+      "Sida 3",
+      "Sida 4"
+    ],
+    "currentDirection": "Strömriktning",
+    "force": "Kraft (N)",
+    "netForce": "Nettokraft (N)",
+    "torque": "Vridmoment kring slingans centrum (N·m)",
+    "torqueFromForces": "Totalt vridmoment enligt kraftmetoden (N·m)",
+    "torqueFromArea": "Totalt vridmoment enligt areavektormetoden (N·m)",
+    "areaVector": "Areavektor A (m²)",
+    "angleToField": "Vinkel mellan areavektorn och magnetfältet (°)",
+    "fieldVector": "Magnetfält B",
+    "magnitude": "Belopp",
+    "components": "Komponenter (x, y, z)",
+    "side": "Sida",
+    "sideTorqueColumn": "Sidans vridmoment (N·m)",
+    "undefinedAngle": "vinkeln är odefinierad",
+    "scene": "Slinga med vektorer för magnetfält, areavektor, kraft och totalt vridmoment",
+    "rotationHelp": "Dra åt vänster eller höger i bilden för att vrida slingan kring den valda axeln. Du kan också fokusera bilden och använda vänster och höger piltangent.",
+    "cameraHelp": "Dra i bilden eller använd piltangenterna för att ändra betraktningsvinkeln. Tryck på knappen igen för att återgå till att vrida slingan.",
+    "visualScale": "Pilarnas längder har olika skalor för olika storheter. Kraftpilarna visas på en gemensam skala.",
+    "sideView": "Sidovy i xz-planet",
+    "sideDiagram": "Slingan, vinkeln θ mot z-axeln och vinkeln φ mellan A och B",
+    "sideRelationHint": "Sambandet 90° ± θ gäller när B är parallell med z-axeln.",
+    "sideProjection": "Sidovyn visar projektioner. Vinkelvärdena gäller i tre dimensioner.",
+    "sideTorque": "τ",
+    "sideTorqueZero": "τ = 0",
+    "clockwise": "medurs",
+    "counterclockwise": "moturs"
+  },
+  "messages": {
+    "zeroFieldAngle": "Vinkeln är odefinierad när magnetfältet är noll.",
+    "invalidRotationAxis": "Ange minst en axelkomponent som är skild från noll.",
+    "invalidInput": "Ange giltiga värden. L ska vara minst lika stor som d, båda ska vara positiva och strömmen får vara noll."
+  },
+  "model": {
+    "assumptions": "Slingan är stel, har ett varv och för en konstant ström i ett homogent magnetfält i vakuum. Du väljer slingans orientering. Modellen beräknar de krafter och det vridmoment som verkar vid den orienteringen.",
+    "orientation": "I startläget ligger slingan i yz-planet med areavektorn längs positiv x-riktning. Rotationsvinkeln anger hur långt slingan vrids kring den valda axeln från startläget. Vinkeln mot fältet mäts mellan areavektorn och magnetfältet.",
+    "forceMethod": {
+      "title": "Metod I – med krafter",
+      "forceEquation": "Fᵢ = I (ℓᵢ × B)",
+      "forceMagnitude": "|Fᵢ| = I |ℓᵢ| |B| sin βᵢ",
+      "forceExplanation": "ℓᵢ är längdvektorn längs sida i, riktad med strömmen. Längden är L på långsidorna och d på kortsidorna. Om sidan är parallell med magnetfältet är kraften noll. I ett homogent fält tar krafterna på motstående sidor ut varandra, så nettokraften är noll.",
+      "sideTorqueEquation": "τᵢ = rᵢ × Fᵢ",
+      "torqueMagnitude": "|τᵢ| = |rᵢ| |Fᵢ| sin γᵢ",
+      "torqueEquation": "τ = Σᵢ τᵢ",
+      "angleExplanation": "βᵢ är vinkeln mellan sidans längdvektor ℓᵢ och B. γᵢ är vinkeln mellan rᵢ, från slingans centrum till sidans mittpunkt, och kraften Fᵢ. Vektorerna i tabellen anges som (x, y, z).",
+      "hingeTitle": "Härledning kring den fasta långsidan",
+      "hingeExplanation": "Anta att långsida 1 ligger fast längs y-axeln och att B ligger längs z. Kraften på den fasta sidan verkar vid axeln. Krafterna på kortsidorna är parallella med y-axeln, så de ger heller inget moment kring den. På den fria långsidan är kraften riktad längs x och hävarmen är det lodräta avståndet till axeln. Eftersom nettokraften är noll blir det totala momentet detsamma räknat kring den fasta sidan som kring slingans centrum i 3D-vyn.",
+      "hingeEquation": "F = I L |B|, h = d cos θ, |τᵧ| = F h = I L d |B| cos θ. Med tecken gäller τᵧ = r_z F_x.",
+      "hingeConditions": "Välj en rotationsaxel längs y och ett magnetfält längs z för att se värdena i härledningen.",
+      "torqueExplanation": "Vektorn rᵢ går från slingans centrum till mittpunkten på sida i. Beräkna vridmomentet från varje sida och summera de fyra vektorerna. Motsatt riktade krafter kan tillsammans vrida slingan eftersom de verkar på olika sidor."
+    },
+    "areaMethod": {
+      "title": "Metod II – med areavektorn",
+      "equation": "τ = I (A × B)",
+      "explanation": "Areavektorn A är vinkelrät mot slingans plan och dess belopp är slingans area. Böj högerhandens fingrar i strömmens riktning längs slingan. Tummen pekar i areavektorns riktning.",
+      "magnitudeEquation": "|τ| = I |A| |B| sin φ = I L d |B| sin φ",
+      "magnitudeExplanation": "φ är vinkeln mellan areavektorn och magnetfältet. För en given ström, area och fältstyrka är vridmomentets belopp störst vid 90° och noll vid 0° och 180°."
+    },
+    "comparison": "Jämför vridmomentvektorernas riktning och belopp vid samma orientering. Båda metoderna beskriver samma vridmoment."
+  },
+  "investigations": [
+    "Vrid slingan tills areavektorn är parallell med magnetfältet. Vilka krafter finns kvar när det totala vridmomentet är noll?",
+    "Vrid slingan tills areavektorn är vinkelrät mot magnetfältet. Vilka sidor bidrar till vridmomentet i den orientering du har valt?",
+    "Välj en annan rotationsaxel och jämför de två vridmomentvektorerna igen. Hur ändras riktning och belopp när slingan vrids?"
+  ]
+}

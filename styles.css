@@ -1,0 +1,76 @@
+:root {
+  color-scheme: light;
+  font: 16px/1.55 system-ui, sans-serif;
+  color: #172534;
+  background: #edf2f5;
+  accent-color: #087c78;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 46px 0; }
+header { margin-bottom: 26px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3.6rem); line-height: 1.08; letter-spacing: -.05em; }
+header p { max-width: 67ch; margin-top: 12px; color: #475866; }
+h2 { font-size: 1.25rem; letter-spacing: -.025em; }
+h3 { font-size: 1rem; }
+.workspace, .results-grid { display: grid; gap: 16px; }
+.workspace { grid-template-columns: minmax(0, 1fr) 320px; }
+.panel { background: white; border: 1px solid #d5e0e6; border-radius: 16px; padding: 20px; }
+.scene { padding: 0; overflow: hidden; background: #142433; color: #edf6fa; }
+.scene-views { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.scene-views canvas { display: block; width: 100%; }
+.view-3d { height: clamp(320px, 38vw, 490px); touch-action: none; cursor: grab; }
+.view-3d:active { cursor: grabbing; }
+.view-3d:focus-visible { outline-offset: -4px; }
+.side-view { min-width: 0; padding: 14px 12px; border-left: 1px solid #3b5062; }
+.side-view h2 { font-size: 1rem; }
+.view-xz { height: clamp(210px, 28vw, 360px); }
+.side-view p { color: #c4d2de; font-size: .88rem; }
+.scene-footer { padding: 12px 18px; border-top: 1px solid #3b5062; }
+.scene-footer p { font-size: .83rem; color: #c4d2de; }
+.scene-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0; }
+.scene-tools p { flex: 1 1 260px; }
+.view-toggle { background: #20394a; border-color: #668497; color: #edf6fa; font-size: .83rem; }
+.view-toggle[aria-pressed=true] { background: #b6e5df; border-color: #b6e5df; color: #153b38; }
+.legend { display: flex; flex-wrap: wrap; gap: 5px 16px; margin: 0 0 5px; padding: 0; list-style: none; font-size: .83rem; }
+.legend li::before { content: ''; display: inline-block; width: .65em; height: .65em; margin-right: .4em; border-radius: 50%; background: var(--swatch); }
+form { display: grid; align-content: start; gap: 12px; }
+fieldset { margin: 0; min-width: 0; padding: 0; border: 0; }
+legend, label { font-size: .88rem; font-weight: 650; }
+.vector-input { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.scalar-input { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+input { font: inherit; }
+input[type=number] { width: 100%; padding: 5px; border: 1px solid #aebfc9; border-radius: 6px; color: inherit; }
+input[type=range] { width: 100%; margin: 6px 0 0; }
+.range-label { display: flex; justify-content: space-between; gap: 8px; }
+button { justify-self: start; background: #e0efed; border: 1px solid #b9d8d2; border-radius: 7px; color: #114f4b; padding: 7px 13px; font: inherit; font-weight: 650; cursor: pointer; }
+.error { color: #9e251f; font-size: .88rem; }
+.error:empty { display: none; }
+.results, .lesson { margin-top: 16px; }
+.results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 12px 0; }
+.result { background: #edf4f6; border-radius: 9px; padding: 12px; }
+.result p, td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.method p { margin-top: 6px; }
+.equation { color: #155553; font-weight: 650; }
+.component-values { color: #475866; font-size: .85rem; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 7px 8px; border-bottom: 1px solid #dce5eb; }
+td { vertical-align: top; }
+tbody th { font-weight: 500; }
+caption { text-align: left; font-weight: 650; }
+.details { margin: 12px 0; font-size: .91rem; }
+summary { cursor: pointer; font-weight: 700; }
+.lesson p, .lesson h3 { margin-top: 10px; }
+.lesson ol { margin-bottom: 0; }
+:focus-visible { outline: 3px solid #0b8d85; }
+@media (max-width: 780px) {
+  main { padding-top: 24px; }
+  .workspace { grid-template-columns: 1fr; }
+}
+@media (max-width: 470px) {
+  .scene-views { grid-template-columns: 1fr; }
+  .side-view { border-left: 0; border-top: 1px solid #3b5062; }
+  .results-grid, .scalar-input { grid-template-columns: 1fr; }
+  th, td { padding-inline: 4px; }
+}
