@@ -20,7 +20,8 @@
       "z"
     ],
     "reset": "Återställ",
-    "cameraMode": "Ändra betraktningsvinkel"
+    "cameraMode": "Ändra betraktningsvinkel",
+    "showForceLabels": "Visa kraftbeteckningar"
   },
   "labels": {
     "sides": [
@@ -44,13 +45,13 @@
     "sideTorqueColumn": "Sidans vridmoment (N·m)",
     "undefinedAngle": "vinkeln är odefinierad",
     "scene": "Slinga med vektorer för magnetfält, areavektor, kraft och totalt vridmoment",
-    "rotationHelp": "Dra åt vänster eller höger i bilden för att vrida slingan kring den valda axeln. Du kan också fokusera bilden och använda vänster och höger piltangent.",
-    "cameraHelp": "Dra i bilden eller använd piltangenterna för att ändra betraktningsvinkeln. Tryck på knappen igen för att återgå till att vrida slingan.",
+    "rotationHelp": "Dra åt vänster eller höger i någon av bilderna, antingen i 3D-bilden till vänster eller i sidovyn, för att vrida slingan kring den valda axeln. Du kan också fokusera en bild och använda vänster och höger piltangent.",
+    "cameraHelp": "Dra i 3D-bilden till vänster för att ändra betraktningsvinkeln. I sidovyn kan du fortfarande dra för att vrida slingan. Tryck på knappen igen för att kunna vrida slingan även i 3D-bilden.",
     "visualScale": "Pilarnas längder har olika skalor för olika storheter. Kraftpilarna visas på en gemensam skala.",
     "sideView": "Sidovy i xz-planet",
-    "sideDiagram": "Slingan, vinkeln θ mot z-axeln och vinkeln φ mellan A och B",
-    "sideRelationHint": "Sambandet 90° ± θ gäller när B är parallell med z-axeln.",
-    "sideProjection": "Sidovyn visar projektioner. Vinkelvärdena gäller i tre dimensioner.",
+    "sideDiagram": "Slingan, strömriktningen I, vinkeln θ mot z-axeln och vinkeln φ mellan A och B",
+    "sideAngleUndefined": "φ är odefinierad när B = 0.",
+    "sideGeneralRelation": "φ = arccos((A · B) / (|A| |B|))",
     "sideTorque": "τ",
     "sideTorqueZero": "τ = 0",
     "clockwise": "medurs",

@@ -22,7 +22,7 @@ function angleBetween(a, b) {
 }
 
 async function start() {
-  const response = await fetch('./content.json?v=hinge-method');
+  const response = await fetch('./content.json?v=force-label-toggle');
   if (!response.ok) throw new Error('content.json');
   const content = await response.json();
   document.title = content.title;
@@ -50,7 +50,7 @@ async function start() {
           <canvas class="view-3d" tabindex="0" aria-label="${labels.scene}" aria-describedby="scene-help"></canvas>
           <section class="side-view" aria-labelledby="side-title">
             <h2 id="side-title">${labels.sideView}</h2>
-            <canvas class="view-xz" role="img" aria-label="${labels.sideDiagram}" aria-describedby="side-values side-relation side-torque"></canvas>
+            <canvas class="view-xz" tabindex="0" role="img" aria-label="${labels.sideDiagram}" aria-describedby="scene-help side-values side-relation side-torque"></canvas>
             <p id="side-values"></p>
             <p id="side-relation"></p>
             <p id="side-torque"></p>
@@ -60,6 +60,7 @@ async function start() {
           <ul class="legend">${legend.map(([color, label]) => `<li style="--swatch:${color}">${label}</li>`).join('')}</ul>
           <div class="scene-tools">
             <p id="scene-help">${labels.rotationHelp}</p>
+            <label class="force-label-option"><input id="show-force-labels" type="checkbox"> ${controls.showForceLabels}</label>
             <button type="button" class="view-toggle" aria-pressed="false">${controls.cameraMode}</button>
           </div>
           <p>${labels.visualScale}</p>
@@ -70,7 +71,7 @@ async function start() {
         ${vectorInput('axis', controls.rotationAxis, defaults.axis)}
         <div>
           <label class="range-label" for="angle">${controls.rotationAngle}<output id="angle-value" for="angle"></output></label>
-          <input id="angle" name="angle" type="range" min="-180" max="180" value="${defaults.angle}">
+          <input id="angle" name="angle" type="range" min="0" max="360" value="${defaults.angle}">
         </div>
         ${vectorInput('field', controls.field, defaults.field)}
         <div class="scalar-input">
@@ -135,6 +136,7 @@ async function start() {
   const sideCanvas = app.querySelector('.view-xz');
   const angleInput = form.elements.namedItem('angle');
   const viewToggle = app.querySelector('.view-toggle');
+  const forceLabelToggle = app.querySelector('#show-force-labels');
   const ctx = canvas.getContext('2d');
   const sideCtx = sideCanvas.getContext('2d');
   const setText = (id, value) => { document.getElementById(id).textContent = value; };
@@ -238,26 +240,102 @@ async function start() {
     return { width, height };
   }
 
+  function drawLabels(ctx, width, height, labels, loopBounds) {
+    const gap = 4;
+    const fontSize = loopBounds ? 16 : 14;
+    const lineHeight = fontSize + 4;
+    const placed = [];
+    ctx.save();
+    ctx.font = '700 ' + fontSize + 'px system-ui';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+
+    const ordered = [...labels].sort((a, b) => Boolean(b.outsideLoop) - Boolean(a.outsideLoop));
+    for (const { text, x, y, color, outsideLoop, anchor } of ordered) {
+      const textWidth = Math.ceil(ctx.measureText(text).width);
+      if (width < textWidth + 2 * gap || height < lineHeight + 2 * gap) continue;
+      const clampX = value => Math.max(gap, Math.min(width - textWidth - gap, value));
+      const clampY = value => Math.max(gap, Math.min(height - lineHeight - gap, value));
+      const distance = ([left, top]) => (left - x) ** 2 + (top - y) ** 2;
+      const obstacles = outsideLoop ? [...placed, loopBounds] : placed;
+      const fits = ([left, top]) => obstacles.every(box =>
+        left + textWidth + gap <= box.left || left >= box.right + gap ||
+        top + lineHeight + gap <= box.top || top >= box.bottom + gap
+      );
+      let position = [clampX(x), clampY(y)];
+      if (!fits(position)) {
+        let nearest = Infinity;
+        position = null;
+        for (let top = gap; top <= height - lineHeight - gap; top += 8) {
+          for (let left = gap; left <= width - textWidth - gap; left += 8) {
+            const candidate = [left, top];
+            const offset = distance(candidate);
+            if (offset >= nearest || !fits(candidate)) continue;
+            nearest = offset;
+            position = candidate;
+          }
+        }
+      }
+      if (!position) continue;
+
+      const [left, top] = position;
+      placed.push({ text, color, left, top, right: left + textWidth, bottom: top + lineHeight });
+      const [anchorX, anchorY] = anchor ?? [x, y + lineHeight / 2];
+      const labelX = Math.max(left, Math.min(left + textWidth, anchorX));
+      const labelY = Math.max(top, Math.min(top + lineHeight, anchorY));
+      if (Math.hypot(labelX - anchorX, labelY - anchorY) > 16) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(anchorX, anchorY);
+        ctx.lineTo(labelX, labelY);
+        ctx.stroke();
+      }
+    }
+
+    for (const { text, color, left, top, right } of placed) {
+      ctx.fillStyle = '#142433';
+      ctx.fillRect(left - 1, top - 1, right - left + 2, lineHeight + 2);
+      ctx.fillStyle = color;
+      ctx.fillText(text, left, top);
+    }
+    ctx.restore();
+  }
+
   function draw() {
     const { width, height } = prepareCanvas(canvas, ctx);
     if (!scene) return;
+    const diagramLabels = [];
 
     const { result, field, size, current } = scene;
-    const zoom = Math.min(width, height) * 0.43 / size;
     const cosYaw = Math.cos(camera.yaw);
     const sinYaw = Math.sin(camera.yaw);
     const cosPitch = Math.cos(camera.pitch);
     const sinPitch = Math.sin(camera.pitch);
     // Kamerans höger- och uppvektorer har kryssprodukt riktad mot kameran.
     // Kameran kretsar kring z, som därmed förblir lodrät på skärmen.
-    const project = ([x, y, z]) => {
+    const projectDirection = ([x, y, z]) => {
       const horizontal = -x * sinYaw + y * cosYaw;
       const vertical = z * cosPitch - (x * cosYaw + y * sinYaw) * sinPitch;
       // Gör x-axeln vågrät i startvyn med en snedprojektion.
-      return [
-        width * 0.5 + zoom * horizontal,
-        height * 0.51 - zoom * (vertical + screenShear * horizontal),
-      ];
+      return [horizontal, -(vertical + screenShear * horizontal)];
+    };
+    const torque = result.torqueFromArea;
+    const torqueAnchor = [0, (torque[1] < 0 ? -0.92 : 1.08) * size, 0];
+    const torqueLength = magnitude(torque);
+    const torqueTip = torqueLength > 1e-12
+      ? add(torqueAnchor, scale(torque, size * 0.78 / torqueLength))
+      : torqueAnchor;
+    let zoom = Math.min(width * 0.43, height * 0.34) / size;
+    // Anpassa utsnittet när den längre pilen närmar sig panelens kanter.
+    for (const point of [torqueAnchor, torqueTip]) {
+      const [x, y] = projectDirection(point);
+      if (x !== 0) zoom = Math.min(zoom, width * 0.45 / Math.abs(x));
+      if (y !== 0) zoom = Math.min(zoom, height * 0.36 / Math.abs(y));
+    }
+    const project = point => {
+      const [x, y] = projectDirection(point);
+      return [width * 0.5 + zoom * x, height * 0.58 + zoom * y];
     };
 
     function path(points) {
@@ -268,14 +346,18 @@ async function start() {
       });
     }
 
-    function arrow(start, end, color, label = '', lineWidth = 2) {
-      const [x, y] = project(end);
-      const [startX, startY] = project(start);
+    function arrow(start, end, color, label = '', lineWidth = 2.8) {
+      screenArrow(project(start), project(end), color, label, lineWidth);
+    }
+
+    function screenArrow([startX, startY], [x, y], color, label, lineWidth = 2.8) {
       const length = Math.hypot(x - startX, y - startY);
       if (length < 2) return;
       const direction = Math.atan2(y - startY, x - startX);
-      const head = Math.min(9, length * 0.45);
-      path([start, end]);
+      const head = Math.min(11, length * 0.45);
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(x, y);
       ctx.strokeStyle = ctx.fillStyle = color;
       ctx.lineWidth = lineWidth;
       ctx.stroke();
@@ -286,8 +368,16 @@ async function start() {
       }
       ctx.fill();
       if (label) {
-        ctx.font = '600 14px system-ui';
-        ctx.fillText(label, x + 7, y - 6);
+        const outsideLoop = color === colors.force;
+        const onLeft = outsideLoop && x < width / 2;
+        diagramLabels.push({
+          text: label,
+          x: x + (onLeft ? -24 : 9),
+          y: y - (outsideLoop ? 9 : 18),
+          color,
+          outsideLoop,
+          anchor: [x, y],
+        });
       }
     }
 
@@ -299,19 +389,19 @@ async function start() {
     const origin = [0, 0, 0];
     const axisStarts = [[-0.8, 0, 0], [0, -0.8, 0]];
     axisStarts.forEach((start, index) => {
-      arrow(scale(start, size), scale(start, -size), '#8299ab', '+' + controls.axisComponents[index], 1);
+      arrow(scale(start, size), scale(start, -size), '#c4d6e5', '+' + controls.axisComponents[index], 1.8);
     });
     path(result.corners);
     ctx.closePath();
-    ctx.fillStyle = '#294858';
+    ctx.fillStyle = 'rgba(41, 72, 88, 0.28)';
     ctx.fill();
-    ctx.strokeStyle = '#e6f4f8';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#f2fbff';
+    ctx.lineWidth = 3.5;
     ctx.stroke();
 
     // Lägg z-axeln ovanpå slingan så att dess lodräta riktning syns i yz-planet.
     ctx.setLineDash([4, 4]);
-    arrow([0, 0, -size * 0.7], [0, 0, size * 0.92], '#afc3d3', '+' + controls.axisComponents[2], 1);
+    arrow([0, 0, -size * 0.7], [0, 0, size * 0.92], '#c4d6e5', '+' + controls.axisComponents[2], 1.8);
     ctx.setLineDash([]);
 
     const forceScale = current * size * magnitude(field);
@@ -320,12 +410,26 @@ async function start() {
       const ahead = add(scale(start, 0.48), scale(end, 0.52));
       if (current > 0) arrow(along, ahead, '#e6f4f8', '', 3);
       if (forceScale > 0) {
-        arrow(midpoint, add(midpoint, scale(force, size * 0.57 / forceScale)), colors.force, 'F' + '₁₂₃₄'[index]);
+        const label = forceLabelToggle.checked ? 'F' + '₁₂₃₄'[index] : '';
+        arrow(midpoint, add(midpoint, scale(force, size * 0.57 / forceScale)), colors.force, label);
       }
     });
-    directionArrow(field, scale([-0.44, -0.68, -0.43], size), size * 0.97, colors.field, 'B');
+    const fieldLength = magnitude(field);
+    if (fieldLength > 1e-12) {
+      // Placera B i panelens övre del med samma projicerade riktning.
+      const [originX, originY] = project(origin);
+      const [tipX, tipY] = project(scale(field, size * 0.43 / fieldLength));
+      const halfArrow = [(tipX - originX) / 2, (tipY - originY) / 2];
+      const fieldCenter = [width * 0.22, height * 0.13];
+      screenArrow(add(fieldCenter, scale(halfArrow, -1)), add(fieldCenter, halfArrow), colors.field, 'B');
+    }
     directionArrow(result.normal, origin, size * 0.66, colors.area, 'A');
-    directionArrow(result.torqueFromArea, origin, size * 0.78, colors.torque, 'τ');
+    if (torqueLength > 1e-12) arrow(torqueAnchor, torqueTip, colors.torque, 'τ');
+    const projectedCorners = result.corners.map(project);
+    const loopX = projectedCorners.map(([x]) => x);
+    const loopY = projectedCorners.map(([, y]) => y);
+    const loopBounds = { left: Math.min(...loopX), right: Math.max(...loopX), top: Math.min(...loopY), bottom: Math.max(...loopY) };
+    drawLabels(ctx, width, height, diagramLabels, loopBounds);
   }
 
   function drawSide() {
@@ -348,11 +452,11 @@ async function start() {
     const fieldInView = fieldLength > 0 && Math.abs(field[1]) < 1e-10 * fieldLength;
     const fieldAlongZ = fieldLength > 0 && Math.hypot(field[0], field[1]) < 1e-10 * fieldLength;
     const relation = phi > Math.PI / 2 + 1e-10 ? '+' : '−';
-    setText('side-values', 'θ = ' + angleText(theta) + ' · φ = ' + (phi === null ? '—' : angleText(phi)));
+    setText('side-values', 'θ = ' + angleText(theta) + '; φ = ' + (phi === null ? '—' : angleText(phi)));
     const explanation = fieldAlongZ
-      ? 'φ = 90° ' + relation + ' θ'
-      : phi === null ? messages.zeroFieldAngle : labels.sideRelationHint;
-    setText('side-relation', explanation + (normalInView && (fieldInView || phi === null) ? '' : ' · ' + labels.sideProjection));
+      ? 'φ = 90° ' + relation + ' θ = 90° ' + relation + ' ' + angleText(theta) + ' = ' + angleText(phi)
+      : phi === null ? labels.sideAngleUndefined : labels.sideGeneralRelation + ' = ' + angleText(phi);
+    setText('side-relation', explanation);
 
     const ctx = sideCtx;
     const center = [width / 2, height / 2];
@@ -364,23 +468,32 @@ async function start() {
       center[1] - Math.sin(direction) * length,
     ];
     const up = Math.PI / 2;
-    ctx.font = '600 14px system-ui';
+    const diagramLabels = [];
 
-    function ray(direction, length, color, label) {
-      const end = polar(direction, length);
+    function sideArrow(start, end, color, label) {
+      const dx = end[0] - start[0];
+      const dy = end[1] - start[1];
+      const length = Math.hypot(dx, dy);
+      if (length < 2) return;
+      const direction = Math.atan2(-dy, dx);
+      const head = Math.min(8, length * 0.65);
       ctx.strokeStyle = ctx.fillStyle = color;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(...center);
+      ctx.moveTo(...start);
       ctx.lineTo(...end);
       ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(...end);
       for (const offset of [-0.46, 0.46]) {
-        ctx.lineTo(end[0] - 8 * Math.cos(direction + offset), end[1] + 8 * Math.sin(direction + offset));
+        ctx.lineTo(end[0] - head * Math.cos(direction + offset), end[1] + head * Math.sin(direction + offset));
       }
       ctx.fill();
-      ctx.fillText(label, end[0] + 5, end[1] - 6);
+      diagramLabels.push({ text: label, x: end[0] + 5, y: end[1] - 18, color });
+    }
+
+    function ray(direction, length, color, label) {
+      sideArrow(center, polar(direction, length), color, label);
     }
 
     function angleArc(from, to, radius, color, label) {
@@ -391,7 +504,7 @@ async function start() {
       ctx.arc(...center, radius, -from, -from - delta, delta > 0);
       ctx.stroke();
       const [x, y] = polar(from + delta / 2, radius + 10);
-      ctx.fillText(label, x + 3, y + 4);
+      diagramLabels.push({ text: label, x: x + 3, y: y - 8, color });
     }
 
     ctx.beginPath();
@@ -412,6 +525,14 @@ async function start() {
     const fieldDirection = Math.atan2(field[2], field[0]);
     if (Math.hypot(normal[0], normal[2]) > 1e-10) ray(areaDirection, span * 0.29, colors.area, 'A');
     if (Math.hypot(field[0], field[2]) > 1e-10 * fieldLength) ray(fieldDirection, span * 0.36, colors.field, 'B');
+    if (current > 0) {
+      const [rightSide, leftSide] = [result.sides[1], result.sides[3]];
+      const nearSide = leftSide.midpoint[1] <= rightSide.midpoint[1] ? leftSide : rightSide;
+      const { start, end } = nearSide;
+      const from = add(scale(start, 0.8), scale(end, 0.2));
+      const to = add(scale(start, 0.28), scale(end, 0.72));
+      sideArrow(project(from), project(to), '#ffffff', 'I');
+    }
     if (normalInView) {
       const loopEdge = Math.atan2(Math.abs(normal[0]), normal[0] < 0 ? normal[2] : -normal[2]);
       angleArc(up, loopEdge, span * 0.12, colors.force, 'θ');
@@ -426,14 +547,13 @@ async function start() {
     const radius = span * 0.32;
     ctx.fillStyle = colors.torque;
     if (direction === 0) {
-      ctx.textAlign = 'center';
-      ctx.fillText(labels.sideTorqueZero, center[0], center[1] + radius + 16);
-      ctx.textAlign = 'start';
+      diagramLabels.push({ text: labels.sideTorqueZero, x: center[0] - 16, y: center[1] + radius + 4, color: colors.torque });
       setText('side-torque', labels.sideTorqueZero);
+      drawLabels(ctx, width, height, diagramLabels);
       return;
     }
 
-    setText('side-torque', labels.sideTorque + ' · ' + (direction > 0 ? labels.clockwise : labels.counterclockwise));
+    setText('side-torque', labels.sideTorque + ': ' + (direction > 0 ? labels.clockwise : labels.counterclockwise));
     const start = up - direction * 0.58;
     const end = up + direction * 0.58;
     ctx.strokeStyle = ctx.fillStyle = colors.torque;
@@ -449,7 +569,8 @@ async function start() {
       ctx.lineTo(tipX - 8 * Math.cos(heading + offset), tipY - 8 * Math.sin(heading + offset));
     }
     ctx.fill();
-    ctx.fillText(labels.sideTorque, center[0] - 4, center[1] + radius + 16);
+    diagramLabels.push({ text: labels.sideTorque, x: center[0] - 4, y: center[1] + radius + 4, color: colors.torque });
+    drawLabels(ctx, width, height, diagramLabels);
   }
 
   function orbit(dx, dy) {
@@ -459,7 +580,7 @@ async function start() {
   }
 
   function rotateLoop(angle) {
-    const wrapped = ((Math.round(angle) + 180) % 360 + 360) % 360 - 180;
+    const wrapped = ((Math.round(angle) % 360) + 360) % 360;
     angleInput.value = String(wrapped);
     update();
   }
@@ -475,49 +596,56 @@ async function start() {
 
   viewToggle.addEventListener('click', () => setCameraMode(!cameraMode));
 
-  canvas.addEventListener('pointerdown', event => {
-    if (drag || event.button !== 0) return;
-    drag = {
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      angle: angleInput.valueAsNumber,
-      cameraMode,
-      degreesPerPixel: 360 / Math.max(1, canvas.clientWidth),
-    };
-    canvas.setPointerCapture(event.pointerId);
-  });
-  canvas.addEventListener('pointermove', event => {
-    if (event.pointerId !== drag?.id) return;
-    if (!drag.cameraMode) {
-      rotateLoop(drag.angle + (event.clientX - drag.x) * drag.degreesPerPixel);
-      return;
-    }
-    orbit((event.clientX - drag.x) * 0.01, (event.clientY - drag.y) * 0.01);
-    drag.x = event.clientX;
-    drag.y = event.clientY;
-  });
-  canvas.addEventListener('lostpointercapture', event => {
-    if (event.pointerId === drag?.id) drag = null;
-  });
-  canvas.addEventListener('keydown', event => {
-    if (!cameraMode) {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  function bindViewControls(view) {
+    view.addEventListener('pointerdown', event => {
+      if (drag || event.button !== 0) return;
+      drag = {
+        view,
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        angle: angleInput.valueAsNumber,
+        orbitCamera: view === canvas && cameraMode,
+        degreesPerPixel: 360 / Math.max(1, view.clientWidth),
+      };
+      view.setPointerCapture(event.pointerId);
+    });
+    view.addEventListener('pointermove', event => {
+      if (drag?.view !== view || event.pointerId !== drag.id) return;
+      if (!drag.orbitCamera) {
+        rotateLoop(drag.angle + (event.clientX - drag.x) * drag.degreesPerPixel);
+        return;
+      }
+      orbit((event.clientX - drag.x) * 0.01, (event.clientY - drag.y) * 0.01);
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+    });
+    view.addEventListener('lostpointercapture', event => {
+      if (drag?.view === view && event.pointerId === drag.id) drag = null;
+    });
+    view.addEventListener('keydown', event => {
+      if (view === sideCanvas || !cameraMode) {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        rotateLoop(angleInput.valueAsNumber + (event.key === 'ArrowLeft' ? -1 : 1));
+        return;
+      }
+      const directions = { ArrowLeft: [-0.08, 0], ArrowRight: [0.08, 0], ArrowUp: [0, -0.08], ArrowDown: [0, 0.08] };
+      const delta = directions[event.key];
+      if (!delta) return;
       event.preventDefault();
-      rotateLoop(angleInput.valueAsNumber + (event.key === 'ArrowLeft' ? -1 : 1));
-      return;
-    }
-    const directions = { ArrowLeft: [-0.08, 0], ArrowRight: [0.08, 0], ArrowUp: [0, -0.08], ArrowDown: [0, 0.08] };
-    const delta = directions[event.key];
-    if (!delta) return;
-    event.preventDefault();
-    orbit(...delta);
-  });
+      orbit(...delta);
+    });
+  }
+  bindViewControls(canvas);
+  bindViewControls(sideCanvas);
+  forceLabelToggle.addEventListener('change', draw);
 
   form.addEventListener('input', update);
   form.addEventListener('submit', event => event.preventDefault());
   form.addEventListener('reset', () => {
     drag = null;
+    forceLabelToggle.checked = forceLabelToggle.defaultChecked;
     setCameraMode(false);
     Object.assign(camera, initialCamera);
     requestAnimationFrame(update);
